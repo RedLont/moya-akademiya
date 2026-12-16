@@ -210,5 +210,39 @@ startExam=function(){oldStartExam();};
 const oldRenderExam=renderExam;
 renderExam=function(){oldRenderExam();};
 
-updateFilters();refreshTabs();
+// Сохранение места обучения между запусками приложения.
+const POSITION_KEY="academyStudyPositionV1";
+function persistStudyPosition(){
+ try{
+  localStorage.setItem(POSITION_KEY,JSON.stringify({
+   section,topic:$("topic").value,level:$("level").value,
+   question:deck[index]?.q||null,dueMode
+  }));
+ }catch(e){console.warn("Не удалось сохранить позицию обучения",e);}
+}
+const refreshBeforePositionSave=refresh;
+refresh=function(){refreshBeforePositionSave();persistStudyPosition();};
+window.addEventListener("pagehide",persistStudyPosition);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistStudyPosition();});
+let resumePosition=null;
+try{resumePosition=JSON.parse(localStorage.getItem(POSITION_KEY)||"null");}catch(e){}
+if(resumePosition&&["history","english","geo","finance"].includes(resumePosition.section)){
+ section=resumePosition.section;
+ dueMode=resumePosition.dueMode===true;
+ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.section===section));
+ const topics=[...new Set(allCards().filter(c=>c.section===section).map(c=>c.topic))].sort();
+ $("topic").innerHTML='<option value="all">Все курсы и темы</option>'+topics.map(t=>`<option value="${t.replaceAll('"','&quot;')}">${t}</option>`).join("");
+ $("topic").value=topics.includes(resumePosition.topic)?resumePosition.topic:"all";
+ $("level").value=["all","Лёгкий","Средний","Продвинутый"].includes(resumePosition.level)?resumePosition.level:"all";
+ setDeck();
+ if(resumePosition.question){
+  const savedIndex=deck.findIndex(c=>c.q===resumePosition.question);
+  if(savedIndex>=0)index=savedIndex;
+ }
+ flipped=false;
+ refresh();
+}else{
+ updateFilters();
+}
+refreshTabs();
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("SW registration failed",e)));}</script></body></html>
