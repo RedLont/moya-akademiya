@@ -210,13 +210,15 @@ startExam=function(){oldStartExam();};
 const oldRenderExam=renderExam;
 renderExam=function(){oldRenderExam();};
 
-// Сохранение места обучения между запусками приложения.
-const POSITION_KEY="academyStudyPositionV1";
+// Сохранение и восстановление места обучения.
+const POSITION_KEY="academyStudyPositionV2";
+let positionReady=false;
 function persistStudyPosition(){
+ if(!positionReady)return;
  try{
   localStorage.setItem(POSITION_KEY,JSON.stringify({
    section,topic:$("topic").value,level:$("level").value,
-   question:deck[index]?.q||null,dueMode
+   question:deck[index]?.q||null,index,dueMode
   }));
  }catch(e){console.warn("Не удалось сохранить позицию обучения",e);}
 }
@@ -225,7 +227,9 @@ refresh=function(){refreshBeforePositionSave();persistStudyPosition();};
 window.addEventListener("pagehide",persistStudyPosition);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistStudyPosition();});
 let resumePosition=null;
-try{resumePosition=JSON.parse(localStorage.getItem(POSITION_KEY)||"null");}catch(e){}
+try{
+ resumePosition=JSON.parse(localStorage.getItem(POSITION_KEY)||localStorage.getItem("academyStudyPositionV1")||"null");
+}catch(e){}
 if(resumePosition&&["history","english","geo","finance"].includes(resumePosition.section)){
  section=resumePosition.section;
  dueMode=resumePosition.dueMode===true;
@@ -235,14 +239,13 @@ if(resumePosition&&["history","english","geo","finance"].includes(resumePosition
  $("topic").value=topics.includes(resumePosition.topic)?resumePosition.topic:"all";
  $("level").value=["all","Лёгкий","Средний","Продвинутый"].includes(resumePosition.level)?resumePosition.level:"all";
  setDeck();
- if(resumePosition.question){
-  const savedIndex=deck.findIndex(c=>c.q===resumePosition.question);
-  if(savedIndex>=0)index=savedIndex;
- }
+ let savedIndex=-1;
+ if(resumePosition.question)savedIndex=deck.findIndex(c=>c.q===resumePosition.question);
+ if(savedIndex<0&&Number.isInteger(resumePosition.index))savedIndex=Math.min(Math.max(0,resumePosition.index),Math.max(0,deck.length-1));
+ index=Math.max(0,savedIndex);
  flipped=false;
- refresh();
-}else{
- updateFilters();
 }
+positionReady=true;
+refresh();
 refreshTabs();
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("SW registration failed",e)));}</script></body></html>
